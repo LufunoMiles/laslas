@@ -10,6 +10,8 @@ const order = {
   customer: "Customer",
   phone: "",
   payment: "Cash",
+  fulfillment: "collection",
+  deliveryAddress: "",
   requestId: "58bf4d4e-1b93-4fc0-b24c-55a9f5a851db",
   items: [{ id: 1, qty: 1 }]
 };
@@ -27,6 +29,10 @@ test("only passes product IDs and quantities to checkout", () => {
   const input = orderInput({ ...order, items: [{ ...order.items[0], price: 0.01 }] });
   assert.deepEqual(input.basket, [{ id: 1, qty: 1 }]);
   assert.equal(input.order_request, order.requestId);
+  assert.equal(input.fulfillment_method, "collection");
+  assert.equal(input.delivery_location, "");
+  assert.equal(orderInput({ ...order, fulfillment: "delivery", deliveryAddress: "12 Market Street" }).delivery_location, "12 Market Street");
+  assert.throws(() => orderInput({ ...order, fulfillment: "delivery", deliveryAddress: "" }), { status: 400 });
   assert.throws(() => orderInput({ ...order, items: [...order.items, ...order.items] }), { status: 400 });
 });
 
@@ -86,6 +92,10 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
         },
         select: () => ({ order() { return this; }, limit: async () => ({ data: [] }) })
       };
+      if (table === "store_settings") return {
+        select: () => ({ eq: () => ({ single: async () => ({ data: { delivery_fee: 25 }, error: null }) }) }),
+        update: value => ({ eq: () => ({ select: () => ({ single: async () => ({ data: { delivery_fee: value.delivery_fee }, error: null }) }) }) })
+      };
       assert.equal(table, "orders");
       return { select: () => ({ order() { return this; }, range: async () => ({ data: [] }), limit: async () => ({ data: [{ id: order.requestId, status: "received" }] }) }) };
     }
@@ -103,6 +113,7 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
   const config = await fetch(base + "/api/config");
   assert.deepEqual(await config.json(), { url: env.SUPABASE_URL, key: "public" });
   assert.deepEqual(await (await fetch(base + "/api/public/products")).json(), []);
+  assert.deepEqual(await (await fetch(base + "/api/public/settings")).json(), { delivery_fee: 25 });
   const productRequest = await fetch(base + "/api/public/product-requests", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ item: "Chicken feed", email: "shopper@example.com" })
@@ -112,8 +123,12 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
   assert.equal((await fetch(base + "/api/session", { headers: { Authorization: "Bearer invalid" } })).status, 401);
   assert.equal((await fetch(base + "/api/admin/orders", { headers: user })).status, 403);
   assert.equal((await fetch(base + "/api/admin/product-requests", { headers: user })).status, 403);
+  assert.equal((await fetch(base + "/api/admin/settings", { method: "PATCH", headers: user, body: JSON.stringify({ deliveryFee: 30 }) })).status, 403);
   assert.equal((await fetch(base + "/api/admin/orders", { headers: { Authorization: "Bearer admin" } })).status, 200);
   assert.equal((await fetch(base + "/api/admin/product-requests", { headers: { Authorization: "Bearer admin" } })).status, 200);
+  const feeUpdate = await fetch(base + "/api/admin/settings", { method: "PATCH", headers: { Authorization: "Bearer admin", "Content-Type": "application/json" }, body: JSON.stringify({ deliveryFee: 30 }) });
+  assert.equal(feeUpdate.status, 200);
+  assert.equal((await feeUpdate.json()).delivery_fee, 30);
   const checkout = await fetch(base + "/api/orders", { method: "POST", headers: user, body: JSON.stringify(order) });
   assert.equal(checkout.status, 201);
   assert.equal((await checkout.json()).total, 25);

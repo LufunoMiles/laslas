@@ -15,7 +15,7 @@ A neighbourhood storefront with a basket, checkout, inventory, and sales reporti
 | Hosting | Vercel serves the static frontend and runs Express for API requests. |
 | Tooling | npm and the Node.js built-in test runner. |
 
-Customers can browse as guests. Checkout uses a passwordless email sign-in link and creates an account automatically for new customers; the basket is kept while they verify their email. When the catalogue is empty, customers can request products and admins can review those requests in the dashboard. Admins can set product specials with optional start and end times; checkout validates the active price in PostgreSQL. Orders record the customer's payment method for collection.
+Customers can browse as guests. Checkout uses a passwordless email sign-in link and creates an account automatically for new customers; the basket is kept while they verify their email. When the catalogue is empty, customers can request products and admins can review those requests in the dashboard. Admins can set product specials with optional start and end times; checkout validates the active price in PostgreSQL. Customers can choose collection or delivery, and admins set the delivery fee in the dashboard. Orders record the customer's payment method, fulfillment choice, delivery address, and fee.
 
 ## Set up Supabase
 
@@ -23,7 +23,7 @@ For local development with Docker running, use `supabase start` from the reposit
 
 For a hosted Supabase project, use the steps below.
 
-1. Create a Supabase project and apply every SQL file in `supabase/migrations/` in timestamp order with your migration workflow. The public catalogue migration enables guest browsing; the product requests migration stores customer requests for admin review; the specials migration adds scheduled sale pricing.
+1. Create a Supabase project and apply every SQL file in `supabase/migrations/` in timestamp order with your migration workflow. The public catalogue migration enables guest browsing; the product requests migration stores customer requests for admin review; the specials migration adds scheduled sale pricing; the delivery migration adds fulfillment options and the admin-managed fee. Apply the latest migration before deploying code that uses delivery settings.
 2. Enable email authentication. Set **Site URL** to your deployed origin. Add `http://localhost:3000/auth.html**` and `http://127.0.0.1:3000/auth.html**` to local Auth redirect URLs; for a hosted project, allow `https://your-domain.example/auth.html**` so Supabase can return the sign-in link to the checkout flow. Configure a custom SMTP provider in Supabase Auth so passwordless sign-in links arrive reliably.
 3. Create and confirm the first account. Run the SQL below as the project owner with that user's UUID from the Supabase Auth dashboard. Invitation recipients start as regular customers.
 

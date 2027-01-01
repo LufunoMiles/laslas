@@ -590,6 +590,32 @@ tr:last-child td {
   margin:12px 0;
   font-size:13px;
 }
+.checkout-summary-line { display:flex; justify-content:space-between; gap:16px; padding:5px 0; }
+.checkout-summary-total { margin-top:5px; padding-top:10px; border-top:1px solid var(--line); font-size:15px; }
+.checkout-summary p { margin:10px 0 0; color:var(--muted); }
+.field-hint { display:block; margin-top:6px; color:var(--muted); font-size:12px; line-height:1.45; }
+.order-fulfillment { color:var(--muted); font-size:13px; }
+.admin-address { display:block; max-width:180px; color:var(--muted); white-space:normal; }
+.receipt-modal { width:min(560px,100%); }
+.receipt-success-kicker { display:inline-flex; align-items:center; gap:7px; margin-bottom:6px; color:#18834b; font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.receipt-paper { position:relative; padding:22px 24px; overflow:hidden; border:1px solid #e9e7e1; border-top:5px solid var(--red); border-radius:12px; background:#fffefa; box-shadow:0 10px 28px #1414140d; }
+.receipt-brand { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; padding-bottom:16px; border-bottom:1px dashed #c9c7c1; }
+.receipt-brand h3 { margin:0; font-size:21px; letter-spacing:.07em; }
+.receipt-brand span { color:var(--muted); font-size:10px; font-weight:800; letter-spacing:.12em; }
+.receipt-meta { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; padding:16px 0; border-bottom:1px dashed #c9c7c1; }
+.receipt-meta div { min-width:0; display:grid; gap:3px; }
+.receipt-meta span,.receipt-fulfillment span { color:var(--muted); font-size:11px; }
+.receipt-meta strong,.receipt-fulfillment strong { overflow-wrap:anywhere; font-size:12px; }
+.receipt-status { color:#18834b; }
+.receipt-fulfillment { display:grid; gap:5px; padding:14px 0; border-bottom:1px dashed #c9c7c1; }
+.receipt-items-heading { display:flex; justify-content:space-between; gap:12px; padding:15px 0 5px; font-size:13px; }
+.receipt-items-heading span { color:var(--muted); font-size:12px; }
+.receipt-line { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:9px 0; font-size:13px; }
+.receipt-line > div { display:grid; gap:3px; }
+.receipt-line small { color:var(--muted); font-size:11px; }
+.receipt-totals { margin-top:5px; padding-top:7px; border-top:1px solid #d9d7d1; }
+.receipt-grand-total { margin-top:4px; padding-top:12px; border-top:1px solid #d9d7d1; font-size:17px; font-weight:800; }
+.receipt-thanks { margin:14px 0 0; color:var(--muted); font-size:12px; line-height:1.5; text-align:center; }
 .toast {
   position:fixed;
   bottom:22px;
@@ -962,6 +988,65 @@ body:has(.modal-backdrop.open) {
 .status-cancelled { color: var(--red); }
 #salesBody select { min-height: 38px; max-width: 130px; }
 #salesBody [data-save-status] { min-height: 38px; margin-top: 4px; }
+
+/* LASLAS Market brand palette: navy blue, bright red and soft gray. */
+:root {
+  --green:#003f99;
+  --green2:#ad0006;
+  --lime:#d90008;
+  --gold:#ffffff;
+  --ink:#101b37;
+  --muted:#55627a;
+  --bg:#efebee;
+  --line:#dcdce6;
+  --red:#b30008;
+  --shadow:0 12px 35px rgba(0,38,103,.07);
+}
+.app-header { background:#fff; color:var(--green); border-top:5px solid var(--green); box-shadow:0 5px 20px #003f9918; }
+.cart-top { background:var(--green); color:#fff; }
+.cart-top b { color:#fff; }
+.cart-top b,.brand-mark { background:var(--lime); }
+.brand-mark { color:var(--green); }
+.brand span { color:var(--lime); }
+.account-pill { color:var(--green); }
+.signout-btn,.admin-dashboard-link { border-color:#003f9933; background:#eaf1fc; color:var(--green); }
+.nav-toggle { color:var(--green); }
+.hero { background:linear-gradient(115deg,#003f99,#002667); }
+.search-wrap input:focus,.field input:focus,.field select:focus,.field textarea:focus { border-color:var(--green); box-shadow:0 0 0 3px #003f9918; }
+.chip { color:var(--ink); }
+.chip.active,.chip:hover { color:#fff; }
+.primary { background:var(--green); color:#fff; }
+.primary:hover { background:var(--green2); }
+.auth-submit { background:var(--lime); color:#171717; }
+.auth-submit:hover { background:var(--green2); }
+.auth-email-wrap input:focus { border-color:var(--green); box-shadow:0 0 0 4px #003f9918; }
+.auth-email-check { color:var(--green); }
+.password-toggle:focus-visible { outline-color:var(--green); }
+.product-visual { background:#f6f3f5; }
+.secondary { background:#eaf1fc; color:var(--green); }
+.status-ready,.status-completed { color:#287a4b; }
+.admin-sidebar-toggle:hover { border-color:var(--green); color:var(--green); }
+.admin-side-nav a:hover,.admin-side-nav a.active { background:#eaf1fc; color:var(--green); }
+.admin-side-nav a:hover i,.admin-side-nav a.active i { color:var(--green); }
+.admin-mini-mark { background:var(--lime); color:#fff; }
+.admin-content .stat-link:focus-visible { outline-color:var(--green); }
+.admin-sidebar-note { border-color:#d7e2f2; background:#eef3fb; }
+.admin-sidebar-note > span,.admin-sidebar-note a { color:var(--green); }
+.admin-sidebar-note p { color:#425675; }
+.admin-content .stat:nth-child(2) { background:#eef3fb; border-color:#dce6f4; }
+.admin-content .stat:nth-child(3) { background:#f6f3f5; border-color:#e8e2e6; }
+.admin-content .stat:nth-child(4) { background:#fcebed; border-color:#f4dadd; }
+.admin-tool-icon,.special-editor-icon { background:#eaf1fc; color:var(--green); }
+.import-tool-card { background:linear-gradient(145deg,#fff 58%,#eef3fb); }
+.invite-tool-card { background:linear-gradient(145deg,#fff 58%,#fcebed); }
+.invite-tool-icon { background:#fcebed; color:#ad0006; }
+.delivery-tool-icon { background:#eaf1fc; color:var(--green); }
+.admin-file-picker i { color:var(--green); }
+.admin-tool-form > button.secondary { border-color:#dce6f4; background:#eaf1fc; color:var(--green); }
+.admin-tool-form > button.secondary:hover { background:#dce8f8; }
+.special-editor { border-color:#dce6f4; background:#f3f7fd; }
+.special-active { color:#d90008; }
+.special-pending { color:var(--green); }
 .error-card-slot { width: 100%; max-width: 640px; margin: 22px auto; }
 #pageStatus.error-card-slot:not([hidden]) {
   display: flex;
@@ -1221,6 +1306,8 @@ body:has(.modal-backdrop.open) {
 .admin-tool-form > label { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; color: #464650; font-size: 11px; font-weight: 750; }
 .admin-tool-form > label span { color: #85858e; font-size: 10px; font-weight: 500; }
 .admin-tool-form > input, .admin-file-picker { width: 100%; min-width: 0; min-height: 41px; border: 1px solid #e2e2e5; border-radius: 11px; background: #fff; }
+.delivery-tool-icon { background: #e6f1fa; color: #37647f; }
+.field textarea { width: 100%; min-height: 92px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: white; resize: vertical; }
 .admin-tool-form > input { padding: 0 12px; }
 .admin-file-picker { position: relative; display: flex; align-items: center; gap: 9px; overflow: hidden; padding: 0 11px; color: #5e5d68; font-size: 11px; }
 .admin-file-picker i { color: #6551b5; font-size: 14px; }

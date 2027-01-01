@@ -56,6 +56,10 @@ export function createApp(env = process.env, connect = createClient) {
     }
     res.json(products);
   });
+  app.get("/api/public/settings", async (req, res) => {
+    const db = client(key);
+    res.json(result(await db.from("store_settings").select("delivery_fee").eq("id", 1).single()));
+  });
   app.post("/api/public/product-requests", async (req, res) => {
     const request = productRequestInput(req.body);
     const db = client(key);
@@ -102,6 +106,11 @@ export function createApp(env = process.env, connect = createClient) {
   });
   app.get("/api/admin/product-requests", async (req, res) => {
     res.json(result(await req.db.from("product_requests").select("id, item, email, created_at").order("created_at", { ascending: false }).limit(200)));
+  });
+  app.patch("/api/admin/settings", async (req, res) => {
+    const fee = Number(req.body?.deliveryFee);
+    if (!Number.isFinite(fee) || fee < 0 || fee > 99999999.99) throw new HttpError(400, "Enter a valid delivery fee.");
+    res.json(result(await req.db.from("store_settings").update({ delivery_fee: fee, updated_at: new Date().toISOString() }).eq("id", 1).select("delivery_fee").single()));
   });
   app.patch("/api/admin/orders/:id", async (req, res) => {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

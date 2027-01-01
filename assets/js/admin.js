@@ -36,6 +36,10 @@
     $("requestsBody").innerHTML = requests.map(request => `<tr><td><strong>${safe(request.item)}</strong></td><td>${safe(request.email)}</td><td>${new Date(request.created_at).toLocaleString()}</td></tr>`).join("");
     $("requestsEmpty").style.display = requests.length ? "none" : "block";
   }
+  async function loadStoreSettings() {
+    const settings = await storeData.settings();
+    $("deliveryFeeInput").value = settings.deliveryFee.toFixed(2);
+  }
 
   function renderCategoryOptions() {
     const categories = new Set(products.map(product => product.category).filter(Boolean));
@@ -63,7 +67,7 @@
     $("pageContent").querySelectorAll(".admin-side-nav a").forEach(item => item.classList.toggle("active", item === link));
   });
 
-  function renderAdmin(){const q=$("adminSearch").value.toLowerCase();const list=products.filter(p=>(!lowStockOnly||p.stock<=5)&&`${p.name} ${p.category}`.toLowerCase().includes(q));$("inventoryBody").innerHTML=list.map(p=>`<tr><td><strong>${safe(p.name)}</strong></td><td>${safe(p.category)}</td><td>${productPriceMarkup(p)}</td><td>${p.stock}</td><td><span class="status ${p.stock<=5?"low":""}">${p.stock<=5?"Low stock":"In stock"}</span></td><td><div class="table-actions"><button class="secondary" data-restock="${p.id}" title="Restock +5">+5</button><button class="secondary" data-edit="${p.id}" title="Edit"><i class="fa-solid fa-pen"></i></button><button class="danger-btn" data-delete="${p.id}" title="Delete"><i class="fa-solid fa-trash"></i></button></div></td></tr>`).join("");$("inventoryEmpty").hidden=list.length>0;$("inventoryEmpty").textContent=lowStockOnly&&!list.length?"No low-stock products right now.":products.length?"No products match your search.":"No products yet. Use Add product to get started.";$("revenueStat").textContent=money(sales.filter(s=>s.status!=="cancelled").reduce((n,s)=>n+s.total,0));$("ordersStat").textContent=sales.length;$("productsStat").textContent=products.length;$("lowStockStat").textContent=products.filter(p=>p.stock<=5).length;$("salesBody").innerHTML=sales.slice(0,30).map(s=>`<tr><td><strong>${safe(s.id.slice(0,8).toUpperCase())}</strong></td><td>${new Date(s.date).toLocaleString()}</td><td>${safe(s.customer)}</td><td>${safe(s.payment)}</td><td>${s.items.reduce((n,i)=>n+i.qty,0)}</td><td><strong>${money(s.total)}</strong></td><td><span class="status status-${safe(s.status)}">${safe(({received:"Received",preparing:"Preparing",ready:"Ready",completed:"Completed",cancelled:"Cancelled"})[s.status]||s.status)}</span></td><td><select aria-label="Update order status" data-next-status="${safe(s.id)}" ${["completed","cancelled"].includes(s.status)?"disabled":""}><option value="preparing" ${s.status==="preparing"?"selected":""}>Preparing</option><option value="ready" ${s.status==="ready"?"selected":""}>Ready</option><option value="completed">Completed</option><option value="cancelled">Cancel and restock</option></select><button class="secondary" data-save-status="${safe(s.id)}" ${["completed","cancelled"].includes(s.status)?"disabled":""}>Save</button></td><td><button class="secondary" data-receipt="${safe(s.id)}" aria-label="Print receipt"><i class="fa-solid fa-print"></i></button></td></tr>`).join("");$("salesEmpty").style.display=sales.length?"none":"block";renderCategoryOptions()}
+  function renderAdmin(){const q=$("adminSearch").value.toLowerCase();const list=products.filter(p=>(!lowStockOnly||p.stock<=5)&&`${p.name} ${p.category}`.toLowerCase().includes(q));$("inventoryBody").innerHTML=list.map(p=>`<tr><td><strong>${safe(p.name)}</strong></td><td>${safe(p.category)}</td><td>${productPriceMarkup(p)}</td><td>${p.stock}</td><td><span class="status ${p.stock<=5?"low":""}">${p.stock<=5?"Low stock":"In stock"}</span></td><td><div class="table-actions"><button class="secondary" data-restock="${p.id}" title="Restock +5">+5</button><button class="secondary" data-edit="${p.id}" title="Edit"><i class="fa-solid fa-pen"></i></button><button class="danger-btn" data-delete="${p.id}" title="Delete"><i class="fa-solid fa-trash"></i></button></div></td></tr>`).join("");$("inventoryEmpty").hidden=list.length>0;$("inventoryEmpty").textContent=lowStockOnly&&!list.length?"No low-stock products right now.":products.length?"No products match your search.":"No products yet. Use Add product to get started.";$("revenueStat").textContent=money(sales.filter(s=>s.status!=="cancelled").reduce((n,s)=>n+s.total,0));$("ordersStat").textContent=sales.length;$("productsStat").textContent=products.length;$("lowStockStat").textContent=products.filter(p=>p.stock<=5).length;$("salesBody").innerHTML=sales.slice(0,30).map(s=>`<tr><td><strong>${safe(s.id.slice(0,8).toUpperCase())}</strong></td><td>${new Date(s.date).toLocaleString()}</td><td>${safe(s.customer)}</td><td>${s.fulfillment === "delivery" ? `Delivery${s.delivery_address ? `<small class="admin-address">${safe(s.delivery_address)}</small>` : ""}` : "Collection"}</td><td>${safe(s.payment)}</td><td>${s.items.reduce((n,i)=>n+i.qty,0)}</td><td><strong>${money(s.total)}</strong></td><td><span class="status status-${safe(s.status)}">${safe(({received:"Received",preparing:"Preparing",ready:"Ready",completed:"Completed",cancelled:"Cancelled"})[s.status]||s.status)}</span></td><td><select aria-label="Update order status" data-next-status="${safe(s.id)}" ${["completed","cancelled"].includes(s.status)?"disabled":""}><option value="preparing" ${s.status==="preparing"?"selected":""}>Preparing</option><option value="ready" ${s.status==="ready"?"selected":""}>Ready</option><option value="completed">Completed</option><option value="cancelled">Cancel and restock</option></select><button class="secondary" data-save-status="${safe(s.id)}" ${["completed","cancelled"].includes(s.status)?"disabled":""}>Save</button></td><td><button class="secondary" data-receipt="${safe(s.id)}" aria-label="Print receipt"><i class="fa-solid fa-print"></i></button></td></tr>`).join("");$("salesEmpty").style.display=sales.length?"none":"block";renderCategoryOptions()}
   function openProduct(id=null){const p=products.find(x=>x.id===id);$("productForm").reset();$("editProductId").value=p?.id||"";$("productModalTitle").textContent=p?"Edit product":"Add product";if(p){$("pName").value=p.name;$("pCategory").value=p.category;$("pPrice").value=p.price;$("pStock").value=p.stock;$("pIcon").value=p.icon||"fa-box";$("pImageUrl").value=p.imageUrl||"";$("pSpecialPrice").value=p.specialPrice??"";$("pSpecialStart").value=localDateTime(p.specialStartsAt);$("pSpecialEnd").value=localDateTime(p.specialEndsAt)}updateSpecialControls();openModal("productModal")}
   function updateSpecialControls() {
     const hasSpecial = $("pSpecialPrice").value.trim() !== "";
@@ -144,14 +148,19 @@
     form.reset();
     toast("Invitation sent.");
   });
+  onSubmit("deliveryFeeForm", async () => {
+    const settings = await storeSession.request("/admin/settings", { method: "PATCH", body: { deliveryFee: Number($("deliveryFeeInput").value) } });
+    $("deliveryFeeInput").value = Number(settings.delivery_fee).toFixed(2);
+    toast("Delivery fee updated.");
+  });
 
   $("salesBody").addEventListener("click",async e=>{const b=e.target.closest("[data-receipt]");if(b){const s=sales.find(x=>x.id===b.dataset.receipt);if(s)receipt(s);return}const save=e.target.closest("[data-save-status]");if(!save||save.disabled)return;const id=save.dataset.saveStatus,select=$("salesBody").querySelector(`[data-next-status="${CSS.escape(id)}"]`);save.disabled=true;try{const updated=await storeSession.request("/admin/orders/"+id,{method:"PATCH",body:{status:select.value}});const index=sales.findIndex(row=>row.id===id);if(index>=0)sales[index]={...sales[index],...updated,total:Number(updated.total)};renderAdmin();toast(updated.status==="cancelled"?"Order cancelled and stock restored.":"Order status updated.")}catch(error){showAdminError(error.message);save.disabled=false}});
   $("exportSalesBtn").onclick = () => {
     if (!sales.length) return toast("There are no sales to export.");
-    const rows = [["Order ID", "Date", "Customer", "Phone", "Payment", "Status", "Items", "Total"]];
+    const rows = [["Order ID", "Date", "Customer", "Phone", "Fulfillment", "Delivery address", "Delivery fee", "Payment", "Status", "Items", "Total"]];
     for (const sale of sales) {
       const items = sale.items.map(item => item.name + " x" + item.qty).join("; ");
-      rows.push([sale.id, sale.date, sale.customer, sale.phone, sale.payment, sale.status, items, sale.total.toFixed(2)]);
+      rows.push([sale.id, sale.date, sale.customer, sale.phone, sale.fulfillment || "collection", sale.delivery_address || "", Number(sale.delivery_fee || 0).toFixed(2), sale.payment, sale.status, items, sale.total.toFixed(2)]);
     }
     function cell(value) {
       const text = String(value ?? "");
@@ -169,6 +178,7 @@
   initializePageControls();
   await loadOrders();
   await loadProductRequests();
+  await loadStoreSettings();
   await reloadProducts();
   $("pageStatus").hidden = true;
   $("pageContent").hidden = false;

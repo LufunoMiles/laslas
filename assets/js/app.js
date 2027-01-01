@@ -4,10 +4,23 @@
   const guestCartKey = "laslas_cart_guest";
   const cartKey = account.guest ? guestCartKey : "laslas_cart_" + account.id;
   const pendingKey = cartKey + "_pending_order";
+  const checkoutDraftKey = "laslas_checkout_draft";
   let cart = storeStorage.read(cartKey, account.guest ? [] : storeStorage.read(guestCartKey, []));
   if (!account.guest) storeStorage.remove(guestCartKey);
   const save = () => storeStorage.write(cartKey, cart);
   let products = await storeData.products();
+  let storeSettings = await storeData.settings();
+  if (!account.guest) {
+    const draft = storeStorage.read(checkoutDraftKey, null);
+    if (draft) {
+      $("fulfillmentMethod").value = draft.fulfillment === "delivery" ? "delivery" : "collection";
+      $("deliveryAddress").value = typeof draft.deliveryAddress === "string" ? draft.deliveryAddress : "";
+      $("customerName").value = typeof draft.customerName === "string" ? draft.customerName : "";
+      $("customerPhone").value = typeof draft.customerPhone === "string" ? draft.customerPhone : "";
+      $("paymentMethod").value = ["Cash", "Card", "Mobile payment", "EFT"].includes(draft.payment) ? draft.payment : "Cash";
+      storeStorage.remove(checkoutDraftKey);
+    }
+  }
   $("guestEmailField").hidden = !account.guest;
   $("guestEmail").required = account.guest;
   $("checkoutSubmit").textContent = account.guest ? "Email me a sign-in link" : "Confirm purchase";
@@ -28,18 +41,20 @@
   let activeCategory = "All";
   function totalQty(){return cart.reduce((n,i)=>n+i.qty,0)}
   function cartTotal(){return cart.reduce((n,i)=>{const p=products.find(x=>x.id===i.id);return n+(p?storeData.currentPrice(p)*i.qty:0)},0)}
+  function updateFulfillmentFields(){const delivery=$("fulfillmentMethod").value==="delivery";$("deliveryAddressField").hidden=!delivery;$("deliveryAddress").required=delivery;$("deliveryAddress").setCustomValidity(delivery&&$("deliveryAddress").value.trim().length<5?"Enter a delivery address with at least 5 characters.":"");if(!delivery)$("deliveryAddress").value="";renderCheckoutSummary()}
+  function renderCheckoutSummary(){const subtotal=cartTotal(),delivery=$("fulfillmentMethod").value==="delivery"?storeSettings.deliveryFee:0;$("checkoutSummary").innerHTML=`<div class="checkout-summary-line"><span>Items (${totalQty()})</span><strong>${money(subtotal)}</strong></div><div class="checkout-summary-line"><span>${$("fulfillmentMethod").value==="delivery"?"Delivery fee":"Collection"}</span><strong>${money(delivery)}</strong></div><div class="checkout-summary-line checkout-summary-total"><span>Total</span><strong>${money(subtotal+delivery)}</strong></div><p>${account.guest ? "After opening the email link, return here to confirm the purchase." : "Stock will be deducted after you confirm the purchase."}</p>`}
   function renderCategories(){const cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];$("categories").innerHTML=cats.map(c=>`<button class="chip ${c===activeCategory?"active":""}" data-cat="${safe(c)}">${safe(c)}</button>`).join("")}
   function renderProducts(){let list=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(`${p.name} ${p.category}`).toLowerCase().includes($("searchInput").value.toLowerCase()));const sort=$("sortSelect").value;if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name));if(sort==="price-low")list.sort((a,b)=>storeData.currentPrice(a)-storeData.currentPrice(b));if(sort==="price-high")list.sort((a,b)=>storeData.currentPrice(b)-storeData.currentPrice(a));$("productCount").textContent=`${list.length} product${list.length===1?"":"s"}`;$("productGrid").innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-visual">${productVisual(p)}</div><div class="product-meta">${safe(p.category)}</div><h3>${safe(p.name)}</h3><div class="price-row">${storeData.currentPrice(p) < p.price ? `<span class="price">${money(storeData.currentPrice(p))}</span><span class="regular-price">${money(p.price)}</span><span class="special-badge">Special</span>` : `<span class="price">${money(p.price)}</span>`}<span class="stock-tag ${p.stock<=5?"low":""}">${p.stock>0?`${p.stock} left`:"Sold out"}</span></div><button class="primary add-btn" data-add="${p.id}" ${p.stock<=0?"disabled":""}><i class="fa-solid fa-plus"></i> Add to basket</button></article>`).join(""):`<div class="empty" style="grid-column:1/-1">${products.length ? "No products match your search." : "No products are available yet."}</div>`}
   function renderCart(){cart=cart.filter(i=>products.some(p=>p.id===i.id));$("cartCount").textContent=totalQty();$("basketTotal").textContent=money(cartTotal());$("basketItems").innerHTML=cart.length?cart.map(i=>{const p=products.find(x=>x.id===i.id);return `<div class="basket-item"><div><strong>${safe(p.name)}</strong><small>${money(storeData.currentPrice(p))} each · ${money(storeData.currentPrice(p)*i.qty)}</small></div><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease quantity">−</button><b>${i.qty}</b><button data-qty="${p.id}" data-delta="1" aria-label="Increase quantity">+</button><button data-remove="${p.id}" aria-label="Remove item" style="border:0;color:var(--red);background:transparent"><i class="fa-solid fa-trash"></i></button></div></div>`}).join(""):`<div class="basket-empty"><i class="fa-solid fa-basket-shopping"></i>Your basket is empty.<br><small>Add a few essentials to get started.</small></div>`;$("checkoutBtn").disabled=!cart.length;$("checkoutBtn").style.opacity=cart.length?1:.5;save()}
   async function loadOrders() {
     const orders = await storeSession.request("/orders");
-    $("customerOrders").innerHTML = orders.length ? orders.map(order => `<article class="customer-order"><div class="customer-order-top"><div><strong>Order ${safe(order.id.slice(0, 8).toUpperCase())}</strong><small>${new Date(order.date).toLocaleString()}</small></div><span class="status ${order.status === "ready" ? "ready" : order.status === "cancelled" ? "cancelled" : order.status === "completed" ? "completed" : ""}">${safe(statusLabels[order.status] || order.status)}</span></div><p>${order.items.map(item => `${safe(item.name)} × ${item.qty}`).join(" · ")}</p><div class="customer-order-bottom"><strong>${money(order.total)}</strong><button class="secondary" type="button" data-order-receipt="${safe(order.id)}">Print receipt</button></div></article>`).join("") : '<p class="muted">No orders yet. Your purchases will appear here.</p>';
+    $("customerOrders").innerHTML = orders.length ? orders.map(order => `<article class="customer-order"><div class="customer-order-top"><div><strong>Order ${safe(order.id.slice(0, 8).toUpperCase())}</strong><small>${new Date(order.date).toLocaleString()}</small></div><span class="status ${order.status === "ready" ? "ready" : order.status === "cancelled" ? "cancelled" : order.status === "completed" ? "completed" : ""}">${safe(order.status === "ready" && order.fulfillment === "delivery" ? "Out for delivery" : statusLabels[order.status] || order.status)}</span></div><p>${order.items.map(item => `${safe(item.name)} × ${item.qty}`).join(" · ")}</p><p class="order-fulfillment"><strong>${order.fulfillment === "delivery" ? "Delivery" : "Collection"}</strong>${order.fulfillment === "delivery" ? ` · ${safe(order.delivery_address || "")}` : ""}${Number(order.delivery_fee) ? ` · Fee ${money(order.delivery_fee)}` : ""}</p><div class="customer-order-bottom"><strong>${money(order.total)}</strong><button class="secondary" type="button" data-order-receipt="${safe(order.id)}">Print receipt</button></div></article>`).join("") : '<p class="muted">No orders yet. Your purchases will appear here.</p>';
   }
   $("refreshOrdersBtn").onclick = async () => { try { await loadOrders(); } catch (error) { showErrorCard("customerOrders", { title: "Your orders couldn’t load", message: error.message, action: "Try again", onAction: () => $("refreshOrdersBtn").click() }); } };
   $("customerOrders").addEventListener("click", async event => {
     const button = event.target.closest("[data-order-receipt]");
     if (!button) return;
-    try { const orders = await storeSession.request("/orders"); const order = orders.find(row => row.id === button.dataset.orderReceipt); if (order) receipt(order); } catch (error) { showErrorCard("customerOrders", { title: "Receipt couldn’t load", message: error.message, action: "Refresh orders", onAction: () => $("refreshOrdersBtn").click() }); }
+    try { const orders = await storeSession.request("/orders"); const order = orders.find(row => row.id === button.dataset.orderReceipt); if (order) receipt({ ...order, customer_email: account.email }); } catch (error) { showErrorCard("customerOrders", { title: "Receipt couldn’t load", message: error.message, action: "Refresh orders", onAction: () => $("refreshOrdersBtn").click() }); }
   });
   $("productRequestForm").onsubmit = async event => {
     event.preventDefault();
@@ -65,7 +80,9 @@
   $("productGrid").addEventListener("click",e=>{const b=e.target.closest("[data-add]");if(b)addToCart(Number(b.dataset.add))});
   $("basketItems").addEventListener("click",e=>{const q=e.target.closest("[data-qty]"),r=e.target.closest("[data-remove]");if(q){const id=Number(q.dataset.qty),delta=Number(q.dataset.delta),p=products.find(x=>x.id===id),i=cart.find(x=>x.id===id);if(!i)return;if(delta>0&&i.qty>=p.stock)return toast("Not enough stock available.");i.qty+=delta;if(i.qty<=0)cart=cart.filter(x=>x.id!==id);renderCart()}if(r){cart=cart.filter(x=>x.id!==Number(r.dataset.remove));renderCart()}});
   $("searchInput").addEventListener("input",renderProducts);$("sortSelect").addEventListener("change",renderProducts);
-  $("checkoutBtn").onclick=()=>{if(!cart.length)return; $("checkoutNotice").textContent = account.guest ? "Enter your email to create or access your account. We’ll send a secure sign-in link; your basket will be saved." : ""; $("checkoutSummary").innerHTML=`<strong>${totalQty()} item(s)</strong><span style="float:right;font-weight:800">${money(cartTotal())}</span><p style="margin:8px 0 0;color:var(--muted)">${account.guest ? "After opening the email link, return here to confirm your order." : "Stock will be deducted after you confirm the purchase."}</p>`;openModal("checkoutModal")};
+  $("deliveryAddress").addEventListener("input",()=>$("deliveryAddress").setCustomValidity($("deliveryAddress").value.trim().length < 5 ? "Enter a delivery address with at least 5 characters." : ""));
+  $("fulfillmentMethod").addEventListener("change",()=>{updateFulfillmentFields();if($("fulfillmentMethod").value==="delivery")$("deliveryAddress").focus()});
+  $("checkoutBtn").onclick=()=>{if(!cart.length)return; $("checkoutNotice").textContent = account.guest ? "Enter your email to create or access your account. We’ll send a secure sign-in link; your basket will be saved." : "";updateFulfillmentFields();openModal("checkoutModal")};
   $("checkoutForm").onsubmit = async event => {
     event.preventDefault();
     if (!cart.length) return;
@@ -74,6 +91,13 @@
     submit.disabled = true;
     if (account.guest) {
       try {
+        storeStorage.write(checkoutDraftKey, {
+          fulfillment: $("fulfillmentMethod").value,
+          deliveryAddress: $("deliveryAddress").value.trim(),
+          customerName: $("customerName").value.trim(),
+          customerPhone: $("customerPhone").value.trim(),
+          payment: $("paymentMethod").value
+        });
         const sdk = await storeSession.client();
         const redirect = new URL("auth.html?mode=email&next=checkout", location.href);
         const { error } = await sdk.auth.signInWithOtp({
@@ -93,6 +117,8 @@
       customer: $("customerName").value.trim() || account.email.split("@")[0] || "Customer",
       phone: $("customerPhone").value.trim(),
       payment: $("paymentMethod").value,
+      fulfillment: $("fulfillmentMethod").value,
+      deliveryAddress: $("fulfillmentMethod").value === "delivery" ? $("deliveryAddress").value.trim() : "",
       items: cart.map(({ id, qty }) => ({ id, qty }))
     };
     try {
@@ -103,12 +129,14 @@
       order.requestId = pending?.fingerprint === fingerprint ? pending.requestId : crypto.randomUUID();
       storeStorage.write(pendingKey, { fingerprint, requestId: order.requestId });
       const sale = await storeSession.request("/orders", { method: "POST", body: order });
+      sale.customer_email = account.email;
       const quantities = new Map(order.items.map(({ id, qty }) => [id, qty]));
       for (const product of products) product.stock -= quantities.get(product.id) || 0;
       cart = [];
       storeStorage.remove(pendingKey);
       closeModal("checkoutModal");
       $("checkoutForm").reset();
+      updateFulfillmentFields();
       renderCart();
       renderProducts();
       toast("Order placed successfully.");
@@ -116,6 +144,7 @@
       const printReceipt = $("printReceiptBtn");
       printReceipt.hidden = false;
       printReceipt.onclick = () => receipt(sale);
+      showOrderReceipt(sale);
     } catch (error) {
       showErrorCard("checkoutNotice", { title: "We couldn’t place your order", message: error.message, action: "Try again", onAction: () => $("checkoutForm").requestSubmit() });
     } finally {
@@ -131,6 +160,7 @@
     $("basketPanel").scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
   };
   initializePageControls();
+  updateFulfillmentFields();
   renderCategories();
   renderProducts();
   if (!products.length) {

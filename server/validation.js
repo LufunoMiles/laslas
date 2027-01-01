@@ -56,8 +56,13 @@ export function orderInput(body) {
   const validId = value => Number.isInteger(value) && value > 0 && value <= 2147483647;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const items = body?.items;
+  const fulfillment = body?.fulfillment;
+  const deliveryAddress = typeof body?.deliveryAddress === "string" ? body.deliveryAddress.trim() : "";
   if (!uuid.test(body?.requestId) || !customer || customer.length > 120 || phone.length > 40 ||
       !["Cash", "Card", "Mobile payment", "EFT"].includes(body?.payment) ||
+      !["collection", "delivery"].includes(fulfillment) ||
+      (fulfillment === "delivery" && (deliveryAddress.length < 5 || deliveryAddress.length > 500)) ||
+      (fulfillment === "collection" && deliveryAddress) ||
       !Array.isArray(items) || items.length < 1 || items.length > 100 ||
       !items.every(item => validId(item?.id) && validId(item?.qty) && item.qty <= 10000) ||
       new Set(items.map(item => item.id)).size !== items.length) {
@@ -65,7 +70,8 @@ export function orderInput(body) {
   }
   return {
     order_request: body.requestId, customer_name: customer, customer_phone: phone,
-    payment_method: body.payment, basket: items.map(({ id, qty }) => ({ id, qty }))
+    payment_method: body.payment, basket: items.map(({ id, qty }) => ({ id, qty })),
+    fulfillment_method: fulfillment, delivery_location: deliveryAddress
   };
 }
 
