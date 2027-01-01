@@ -52,7 +52,7 @@ npm test
 npm run build
 ```
 
-The build copies the frontend and browser SDK to `public/` for hosting. Shared inventory and orders are loaded from Supabase. The browser keeps the current user's basket locally. Data from the earlier browser-only demo stays in that browser.
+The build copies the frontend and browser SDK to `public/` for hosting. Shared inventory and orders are loaded from Supabase. The browser saves each user's basket, browsing filters, and unfinished checkout details on that device so they can resume after a reload or sign-in. Data from the earlier browser-only demo stays in that browser.
 
 ## Admin imports and images
 

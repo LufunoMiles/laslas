@@ -4,26 +4,44 @@
   const guestCartKey = "laslas_cart_guest";
   const cartKey = account.guest ? guestCartKey : "laslas_cart_" + account.id;
   const pendingKey = cartKey + "_pending_order";
-  const checkoutDraftKey = "laslas_checkout_draft";
+  const guestCheckoutDraftKey = "laslas_checkout_draft_guest";
+  const checkoutDraftKey = account.guest ? guestCheckoutDraftKey : "laslas_checkout_draft_" + account.id;
+  const browseStateKey = account.guest ? "laslas_store_view_guest" : "laslas_store_view_" + account.id;
+  let checkoutDraft = storeStorage.read(checkoutDraftKey, null);
+  if (!account.guest && !checkoutDraft) {
+    checkoutDraft = storeStorage.read(guestCheckoutDraftKey, null);
+    if (checkoutDraft) {
+      storeStorage.write(checkoutDraftKey, checkoutDraft);
+      storeStorage.remove(guestCheckoutDraftKey);
+    }
+  }
+  let browseState = storeStorage.read(browseStateKey, null);
+  if (!account.guest && !browseState) {
+    browseState = storeStorage.read("laslas_store_view_guest", {});
+    if (Object.keys(browseState).length) {
+      storeStorage.write(browseStateKey, browseState);
+      storeStorage.remove("laslas_store_view_guest");
+    }
+  }
+  browseState ||= {};
   let cart = storeStorage.read(cartKey, account.guest ? [] : storeStorage.read(guestCartKey, []));
   if (!account.guest) storeStorage.remove(guestCartKey);
   const save = () => storeStorage.write(cartKey, cart);
   let products = await storeData.products();
   let storeSettings = await storeData.settings();
-  if (!account.guest) {
-    const draft = storeStorage.read(checkoutDraftKey, null);
-    if (draft) {
-      $("fulfillmentMethod").value = draft.fulfillment === "delivery" ? "delivery" : "collection";
-      $("deliveryAddress").value = typeof draft.deliveryAddress === "string" ? draft.deliveryAddress : "";
-      $("customerName").value = typeof draft.customerName === "string" ? draft.customerName : "";
-      $("customerPhone").value = typeof draft.customerPhone === "string" ? draft.customerPhone : "";
-      $("paymentMethod").value = ["Cash", "Card", "Mobile payment", "EFT"].includes(draft.payment) ? draft.payment : "Cash";
-      storeStorage.remove(checkoutDraftKey);
-    }
+  if (checkoutDraft) {
+    $("fulfillmentMethod").value = checkoutDraft.fulfillment === "delivery" ? "delivery" : "collection";
+    $("deliveryAddress").value = typeof checkoutDraft.deliveryAddress === "string" ? checkoutDraft.deliveryAddress : "";
+    $("customerName").value = typeof checkoutDraft.customerName === "string" ? checkoutDraft.customerName : "";
+    $("customerPhone").value = typeof checkoutDraft.customerPhone === "string" ? checkoutDraft.customerPhone : "";
+    $("paymentMethod").value = ["Cash", "Card", "Mobile payment", "EFT"].includes(checkoutDraft.payment) ? checkoutDraft.payment : "Cash";
+    if (account.guest && typeof checkoutDraft.email === "string") $("guestEmail").value = checkoutDraft.email;
   }
+  if (typeof browseState.search === "string") $("searchInput").value = browseState.search;
+  if (["featured", "name", "price-low", "price-high"].includes(browseState.sort)) $("sortSelect").value = browseState.sort;
   $("guestEmailField").hidden = !account.guest;
   $("guestEmail").required = account.guest;
-  $("checkoutSubmit").textContent = account.guest ? "Email me a sign-in link" : "Confirm purchase";
+  $("checkoutSubmit").textContent = "Complete order";
   if (account.guest) $("customerOrders").closest(".order-tracker").hidden = true;
   const statusLabels = { received: "Order received", preparing: "Preparing", ready: "Ready for collection", completed: "Completed", cancelled: "Cancelled" };
   $("pageStatus").hidden = true;
@@ -38,11 +56,15 @@
       : icon;
   }
 
-  let activeCategory = "All";
+  let activeCategory = typeof browseState.category === "string" && (browseState.category === "All" || products.some(product => product.category === browseState.category)) ? browseState.category : "All";
+  function saveBrowseState(){storeStorage.write(browseStateKey,{search:$("searchInput").value,sort:$("sortSelect").value,category:activeCategory})}
+  function saveCheckoutDraft(){storeStorage.write(checkoutDraftKey,{fulfillment:$("fulfillmentMethod").value,deliveryAddress:$("deliveryAddress").value,customerName:$("customerName").value,customerPhone:$("customerPhone").value,payment:$("paymentMethod").value,email:account.guest?$("guestEmail").value:""})}
   function totalQty(){return cart.reduce((n,i)=>n+i.qty,0)}
   function cartTotal(){return cart.reduce((n,i)=>{const p=products.find(x=>x.id===i.id);return n+(p?storeData.currentPrice(p)*i.qty:0)},0)}
   function updateFulfillmentFields(){const delivery=$("fulfillmentMethod").value==="delivery";$("deliveryAddressField").hidden=!delivery;$("deliveryAddress").required=delivery;$("deliveryAddress").setCustomValidity(delivery&&$("deliveryAddress").value.trim().length<5?"Enter a delivery address with at least 5 characters.":"");if(!delivery)$("deliveryAddress").value="";renderCheckoutSummary()}
   function renderCheckoutSummary(){const subtotal=cartTotal(),delivery=$("fulfillmentMethod").value==="delivery"?storeSettings.deliveryFee:0;$("checkoutSummary").innerHTML=`<div class="checkout-summary-line"><span>Items (${totalQty()})</span><strong>${money(subtotal)}</strong></div><div class="checkout-summary-line"><span>${$("fulfillmentMethod").value==="delivery"?"Delivery fee":"Collection"}</span><strong>${money(delivery)}</strong></div><div class="checkout-summary-line checkout-summary-total"><span>Total</span><strong>${money(subtotal+delivery)}</strong></div><p>${account.guest ? "After opening the email link, return here to confirm the purchase." : "Stock will be deducted after you confirm the purchase."}</p>`}
+  let checkoutAlertTimer;
+  function showCheckoutAlert(title,message){clearTimeout(checkoutAlertTimer);$("signInSentTitle").textContent=title;$("signInSentMessage").textContent=message;openModal("signInSentModal");checkoutAlertTimer=window.setTimeout(()=>closeModal("signInSentModal"),5000)}
   function renderCategories(){const cats=["All",...new Set(products.map(p=>p.category).filter(Boolean))];$("categories").innerHTML=cats.map(c=>`<button class="chip ${c===activeCategory?"active":""}" data-cat="${safe(c)}">${safe(c)}</button>`).join("")}
   function renderProducts(){let list=products.filter(p=>(activeCategory==="All"||p.category===activeCategory)&&(`${p.name} ${p.category}`).toLowerCase().includes($("searchInput").value.toLowerCase()));const sort=$("sortSelect").value;if(sort==="name")list.sort((a,b)=>a.name.localeCompare(b.name));if(sort==="price-low")list.sort((a,b)=>storeData.currentPrice(a)-storeData.currentPrice(b));if(sort==="price-high")list.sort((a,b)=>storeData.currentPrice(b)-storeData.currentPrice(a));$("productCount").textContent=`${list.length} product${list.length===1?"":"s"}`;$("productGrid").innerHTML=list.length?list.map(p=>`<article class="product-card"><div class="product-visual">${productVisual(p)}</div><div class="product-meta">${safe(p.category)}</div><h3>${safe(p.name)}</h3><div class="price-row">${storeData.currentPrice(p) < p.price ? `<span class="price">${money(storeData.currentPrice(p))}</span><span class="regular-price">${money(p.price)}</span><span class="special-badge">Special</span>` : `<span class="price">${money(p.price)}</span>`}<span class="stock-tag ${p.stock<=5?"low":""}">${p.stock>0?`${p.stock} left`:"Sold out"}</span></div><button class="primary add-btn" data-add="${p.id}" ${p.stock<=0?"disabled":""}><i class="fa-solid fa-plus"></i> Add to basket</button></article>`).join(""):`<div class="empty" style="grid-column:1/-1">${products.length ? "No products match your search." : "No products are available yet."}</div>`}
   function renderCart(){cart=cart.filter(i=>products.some(p=>p.id===i.id));$("cartCount").textContent=totalQty();$("basketTotal").textContent=money(cartTotal());$("basketItems").innerHTML=cart.length?cart.map(i=>{const p=products.find(x=>x.id===i.id);return `<div class="basket-item"><div><strong>${safe(p.name)}</strong><small>${money(storeData.currentPrice(p))} each · ${money(storeData.currentPrice(p)*i.qty)}</small></div><div class="qty-control"><button data-qty="${p.id}" data-delta="-1" aria-label="Decrease quantity">−</button><b>${i.qty}</b><button data-qty="${p.id}" data-delta="1" aria-label="Increase quantity">+</button><button data-remove="${p.id}" aria-label="Remove item" style="border:0;color:var(--red);background:transparent"><i class="fa-solid fa-trash"></i></button></div></div>`}).join(""):`<div class="basket-empty"><i class="fa-solid fa-basket-shopping"></i>Your basket is empty.<br><small>Add a few essentials to get started.</small></div>`;$("checkoutBtn").disabled=!cart.length;$("checkoutBtn").style.opacity=cart.length?1:.5;save()}
@@ -76,13 +98,15 @@
     }
   };
   function addToCart(id){const p=products.find(x=>x.id===id);if(!p)return;const item=cart.find(x=>x.id===id);if((item?.qty||0)>=p.stock)return toast("You have reached the available stock.");if(item)item.qty++;else cart.push({id,qty:1});renderCart();toast(`${p.name} added to basket`)}
-  $("categories").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){activeCategory=b.dataset.cat;renderCategories();renderProducts()}});
+  $("categories").addEventListener("click",e=>{const b=e.target.closest("[data-cat]");if(b){activeCategory=b.dataset.cat;saveBrowseState();renderCategories();renderProducts()}});
   $("productGrid").addEventListener("click",e=>{const b=e.target.closest("[data-add]");if(b)addToCart(Number(b.dataset.add))});
   $("basketItems").addEventListener("click",e=>{const q=e.target.closest("[data-qty]"),r=e.target.closest("[data-remove]");if(q){const id=Number(q.dataset.qty),delta=Number(q.dataset.delta),p=products.find(x=>x.id===id),i=cart.find(x=>x.id===id);if(!i)return;if(delta>0&&i.qty>=p.stock)return toast("Not enough stock available.");i.qty+=delta;if(i.qty<=0)cart=cart.filter(x=>x.id!==id);renderCart()}if(r){cart=cart.filter(x=>x.id!==Number(r.dataset.remove));renderCart()}});
-  $("searchInput").addEventListener("input",renderProducts);$("sortSelect").addEventListener("change",renderProducts);
+  $("searchInput").addEventListener("input",()=>{saveBrowseState();renderProducts()});$("sortSelect").addEventListener("change",()=>{saveBrowseState();renderProducts()});
+  $("checkoutForm").addEventListener("input",saveCheckoutDraft);
+  $("checkoutForm").addEventListener("change",saveCheckoutDraft);
   $("deliveryAddress").addEventListener("input",()=>$("deliveryAddress").setCustomValidity($("deliveryAddress").value.trim().length < 5 ? "Enter a delivery address with at least 5 characters." : ""));
-  $("fulfillmentMethod").addEventListener("change",()=>{updateFulfillmentFields();if($("fulfillmentMethod").value==="delivery")$("deliveryAddress").focus()});
-  $("checkoutBtn").onclick=()=>{if(!cart.length)return; $("checkoutNotice").textContent = account.guest ? "Enter your email to create or access your account. We’ll send a secure sign-in link; your basket will be saved." : "";updateFulfillmentFields();openModal("checkoutModal")};
+  $("fulfillmentMethod").addEventListener("change",()=>{updateFulfillmentFields();saveCheckoutDraft();if($("fulfillmentMethod").value==="delivery")$("deliveryAddress").focus()});
+  $("checkoutBtn").onclick=()=>{if(!cart.length)return; $("checkoutNotice").textContent = account.guest ? "Enter your email to create or access your account. We’ll send a secure sign-in link; your basket will be saved." : "";updateFulfillmentFields();saveCheckoutDraft();openModal("checkoutModal")};
   $("checkoutForm").onsubmit = async event => {
     event.preventDefault();
     if (!cart.length) return;
@@ -91,13 +115,7 @@
     submit.disabled = true;
     if (account.guest) {
       try {
-        storeStorage.write(checkoutDraftKey, {
-          fulfillment: $("fulfillmentMethod").value,
-          deliveryAddress: $("deliveryAddress").value.trim(),
-          customerName: $("customerName").value.trim(),
-          customerPhone: $("customerPhone").value.trim(),
-          payment: $("paymentMethod").value
-        });
+        saveCheckoutDraft();
         const sdk = await storeSession.client();
         const redirect = new URL("auth.html?mode=email&next=checkout", location.href);
         const { error } = await sdk.auth.signInWithOtp({
@@ -105,7 +123,8 @@
           options: { shouldCreateUser: true, emailRedirectTo: redirect.href }
         });
         if (error) throw error;
-        $("checkoutNotice").textContent = "Check your email for a secure sign-in link. A customer account will be created automatically if you’re new.";
+        closeModal("checkoutModal");
+        showCheckoutAlert("Sign-in link sent", "Check your email for a secure sign-in link. A customer account will be created automatically if you’re new.");
       } catch (error) {
         showErrorCard("checkoutNotice", { title: "We couldn’t send your sign-in link", message: error.message, action: "Try again", onAction: () => $("checkoutForm").requestSubmit() });
       } finally {
@@ -134,17 +153,18 @@
       for (const product of products) product.stock -= quantities.get(product.id) || 0;
       cart = [];
       storeStorage.remove(pendingKey);
+      storeStorage.remove(checkoutDraftKey);
       closeModal("checkoutModal");
       $("checkoutForm").reset();
       updateFulfillmentFields();
       renderCart();
       renderProducts();
       toast("Order placed successfully.");
-      try { await loadOrders(); } catch { toast("Order placed. Refresh your orders to see its status."); }
       const printReceipt = $("printReceiptBtn");
       printReceipt.hidden = false;
       printReceipt.onclick = () => receipt(sale);
       showOrderReceipt(sale);
+      try { await loadOrders(); } catch { toast("Order placed. Refresh your orders to see its status."); }
     } catch (error) {
       showErrorCard("checkoutNotice", { title: "We couldn’t place your order", message: error.message, action: "Try again", onAction: () => $("checkoutForm").requestSubmit() });
     } finally {
@@ -180,7 +200,11 @@
   if (!products.length) {
     $("requestEmail").value = account.email || "";
     openModal("productRequestModal");
-  } else if (new URLSearchParams(location.search).get("checkout") === "1" && !account.guest) openModal("checkoutModal");
+  } else if (cart.length && (checkoutDraft || (new URLSearchParams(location.search).get("checkout") === "1" && !account.guest))) {
+    $("checkoutNotice").textContent = account.guest ? "Your basket is saved. Enter your email to continue checkout." : "";
+    updateFulfillmentFields();
+    openModal("checkoutModal");
+  }
 })().catch(error => {
   hidePreloader();
   $("pageStatus").hidden = false;

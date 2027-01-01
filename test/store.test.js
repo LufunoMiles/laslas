@@ -59,6 +59,7 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
     SUPABASE_SECRET_KEY: "secret",
     APP_ORIGIN: "https://store.example"
   };
+  const orderCalls = [];
   const server = createApp(env, (url, key, options) => ({
     auth: {
       getUser: async token => ({ data: { user: token === "invalid" ? null : { id: token, email: "user@example.com" } } }),
@@ -75,6 +76,7 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
       if (name === "is_store_admin") return { data: options.global.headers.Authorization === "Bearer admin" };
       if (name === "update_order_status") return { data: { id: body.order_id, status: body.next_status, total: 25, items: [] } };
       assert.equal(name, "place_order");
+      orderCalls.push(body);
       return { data: { id: body.order_request, total: 25 } };
     },
     from: table => {
@@ -132,6 +134,14 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
   const checkout = await fetch(base + "/api/orders", { method: "POST", headers: user, body: JSON.stringify(order) });
   assert.equal(checkout.status, 201);
   assert.equal((await checkout.json()).total, 25);
+  assert.equal(orderCalls[0].fulfillment_method, "collection");
+  const deliveryCheckout = await fetch(base + "/api/orders", {
+    method: "POST", headers: user,
+    body: JSON.stringify({ ...order, requestId: "11bf4d4e-1b93-4fc0-b24c-55a9f5a851db", fulfillment: "delivery", deliveryAddress: "12 Market Street" })
+  });
+  assert.equal(deliveryCheckout.status, 201);
+  assert.equal(orderCalls[1].fulfillment_method, "delivery");
+  assert.equal(orderCalls[1].delivery_location, "12 Market Street");
   const customerOrders = await fetch(base + "/api/orders", { headers: user });
   assert.equal(customerOrders.status, 200);
   assert.equal((await customerOrders.json())[0].status, "received");

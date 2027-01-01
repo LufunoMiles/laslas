@@ -594,6 +594,12 @@ tr:last-child td {
 .checkout-summary-total { margin-top:5px; padding-top:10px; border-top:1px solid var(--line); font-size:15px; }
 .checkout-summary p { margin:10px 0 0; color:var(--muted); }
 .field-hint { display:block; margin-top:6px; color:var(--muted); font-size:12px; line-height:1.45; }
+.sent-link-modal { width:min(420px,100%); text-align:center; }
+.sent-link-icon { display:grid; place-items:center; width:54px; height:54px; margin:2px auto 13px; border-radius:17px; background:#eaf1fc; color:#003f99; font-size:23px; }
+.sent-link-kicker { color:#003f99; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.sent-link-copy h2 { margin:5px 0 8px; color:#101b37; font:800 21px Manrope,sans-serif; }
+.sent-link-copy p { margin:0; color:#55627a; font-size:13px; line-height:1.55; }
+.sent-link-dismiss { width:100%; margin-top:18px; min-height:44px; }
 .order-fulfillment { color:var(--muted); font-size:13px; }
 .admin-address { display:block; max-width:180px; color:var(--muted); white-space:normal; }
 .receipt-modal { width:min(560px,100%); }
