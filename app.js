@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { productInput, orderInput, importProducts, HttpError } from "./server/validation.js";
+import { productInput, orderInput, productRequestInput, importProducts, HttpError } from "./server/validation.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 0 } });
@@ -12,6 +12,10 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 *
 function result(response) {
   if (!response.error) return response.data;
   const { code } = response.error;
+  const networkError = [response.error.message, response.error.details, response.error.hint].filter(Boolean).join(" ");
+  if (/ECONNREFUSED|fetch failed|ENOTFOUND|ETIMEDOUT/i.test(networkError)) {
+    throw new HttpError(503, "The store database is offline. Start Docker Desktop, then run `supabase start`, or check the configured Supabase URL.");
+  }
   if (code === "P0001") throw new HttpError(409, "Stock changed. Review your basket and try again.");
   if (code === "42501") throw new HttpError(403, "Access denied.");
   if (["22023", "22003", "23514"].includes(code)) throw new HttpError(400, "The submitted data is invalid.");
@@ -42,6 +46,22 @@ export function createApp(env = process.env, connect = createClient) {
     if (!url || !key) throw new HttpError(503, "Supabase is not configured.");
     res.json({ url, key });
   });
+  app.get("/api/public/products", async (req, res) => {
+    const db = client(key);
+    const products = [];
+    for (let offset = 0; ; offset += 500) {
+      const batch = result(await db.from("products").select("*").order("id").range(offset, offset + 499));
+      products.push(...batch);
+      if (batch.length < 500) break;
+    }
+    res.json(products);
+  });
+  app.post("/api/public/product-requests", async (req, res) => {
+    const request = productRequestInput(req.body);
+    const db = client(key);
+    result(await db.from("product_requests").insert(request));
+    res.status(201).json({ submitted: true });
+  });
   app.use("/api", async (req, res, next) => {
     const token = /^Bearer (\S+)$/i.exec(req.get("authorization") || "")?.[1];
     if (!token) throw new HttpError(401, "Sign in to continue.");
@@ -67,6 +87,9 @@ export function createApp(env = process.env, connect = createClient) {
   app.post("/api/orders", async (req, res) => {
     res.status(201).json(result(await req.db.rpc("place_order", orderInput(req.body))));
   });
+  app.get("/api/orders", async (req, res) => {
+    res.json(result(await req.db.from("orders").select("*").order("date", { ascending: false }).limit(100)));
+  });
 
   app.use("/api/admin", async (req, res, next) => {
     if (!result(await req.db.rpc("is_store_admin"))) throw new HttpError(403, "Administrator access required.");
@@ -76,6 +99,16 @@ export function createApp(env = process.env, connect = createClient) {
     const offset = Number(req.query.offset ?? 0);
     if (!Number.isSafeInteger(offset) || offset < 0) throw new HttpError(400, "Invalid offset.");
     res.json(result(await req.db.from("orders").select("*").order("date", { ascending: false }).order("id").range(offset, offset + 499)));
+  });
+  app.get("/api/admin/product-requests", async (req, res) => {
+    res.json(result(await req.db.from("product_requests").select("id, item, email, created_at").order("created_at", { ascending: false }).limit(200)));
+  });
+  app.patch("/api/admin/orders/:id", async (req, res) => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!uuid.test(req.params.id) || !["preparing", "ready", "completed", "cancelled"].includes(req.body?.status)) {
+      throw new HttpError(400, "Choose a valid order status.");
+    }
+    res.json(result(await req.db.rpc("update_order_status", { order_id: req.params.id, next_status: req.body.status })));
   });
   app.post("/api/admin/products", async (req, res) => {
     res.status(201).json(result(await req.db.from("products").insert(productInput(req.body)).select().single()));

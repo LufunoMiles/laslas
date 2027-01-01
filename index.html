@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<div class="app-preloader" id="appPreloader" role="status" aria-label="Loading LASLAS 24"><img src="assets/images/logo.png" alt=""><span class="preloader-track" aria-hidden="true"><i></i></span><p>Getting things ready</p></div>
+
 <header class="app-header">
   <div class="brand"><img class="site-logo" src="assets/images/logo.png" alt="LASLAS 24 — Home of Premium Chickens"></div>
   <div class="header-actions">
@@ -20,6 +22,7 @@
     <div class="account-menu">
       <button class="nav-toggle" id="navToggle" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="navLinks"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
       <div class="nav-links" id="navLinks">
+        <a class="admin-dashboard-link" id="adminDashboardLink" href="admin.html" hidden>Admin dashboard</a>
         <button class="signout-btn" id="signOutBtn" type="button">Sign out</button>
       </div>
     </div>
@@ -28,10 +31,10 @@
     </div>
   </div>
 </header>
-<p class="wrap" id="pageStatus" role="status">Loading store?</p>
+<div class="wrap error-card-slot" id="pageStatus" hidden></div>
 <main class="wrap" id="pageContent" hidden>
 <section class="store-view" id="storeView">
-  <div class="hero"><div><div class="eyebrow">Your neighbourhood store</div><h1>Good things. Close to home.</h1><p>Everyday essentials, easy shopping and friendly service.</p></div><div class="hero-note"><i class="fa-solid fa-bolt" style="color:var(--lime)"></i></div></div>
+  <div class="hero"><div><div class="eyebrow">Your neighbourhood store</div><h1>Good things. Close to home.</h1><p>Everyday essentials, easy shopping and friendly service.</p></div></div>
   <div class="layout-two">
     <section>
       <div class="store-toolbar"><div class="search-wrap"><i class="fa-solid fa-magnifying-glass"></i><input id="searchInput" type="search" placeholder="Search products..."></div><select class="sort-select" id="sortSelect"><option value="featured">Sort: Featured</option><option value="name">Name A–Z</option><option value="price-low">Price: Low to high</option><option value="price-high">Price: High to low</option></select></div>
@@ -41,10 +44,12 @@
     </section>
     <aside class="basket" id="basketPanel"><h2><i class="fa-solid fa-basket-shopping" style="color:var(--green)"></i> Your basket</h2><div class="basket-items" id="basketItems"></div><div class="basket-total"><span>Total</span><span id="basketTotal">R0.00</span></div><button class="primary" id="checkoutBtn"><i class="fa-solid fa-lock"></i> Continue to checkout</button><button class="secondary receipt-btn" id="printReceiptBtn" type="button" hidden>Print latest receipt</button><div class="admin-hint">Your basket is saved on this device.</div></aside>
   </div>
+  <section class="panel order-tracker" aria-labelledby="ordersTitle"><div class="panel-head"><h2 id="ordersTitle">Your orders</h2><button class="secondary" id="refreshOrdersBtn" type="button">Refresh</button></div><div id="customerOrders" class="customer-orders"><p class="muted">Loading your orders…</p></div></section>
 </section>
 </main>
 <footer class="footer">© <span id="year"></span> LASLAS 24 · Your neighbourhood spaza, anytime.</footer>
-<div class="modal-backdrop" id="checkoutModal"><div class="modal"><div class="modal-head"><h2>Complete your order</h2><button class="close" data-close="checkoutModal"><i class="fa-solid fa-xmark"></i></button></div><form id="checkoutForm"><div class="form-grid"><div class="field full"><label>Customer name</label><input id="customerName" placeholder="Customer name" required></div><div class="field"><label>Phone number (optional)</label><input id="customerPhone" type="tel" placeholder="e.g. 071 234 5678"></div><div class="field"><label for="paymentMethod">Payment method at collection</label><select id="paymentMethod"><option>Cash</option><option>Card</option><option>Mobile payment</option><option>EFT</option></select></div></div><div class="checkout-summary" id="checkoutSummary"></div><div class="form-actions"><button type="button" class="secondary" data-close="checkoutModal">Back to basket</button><button type="submit" class="primary">Confirm purchase</button></div></form></div></div>
+<div class="modal-backdrop" id="checkoutModal"><div class="modal"><div class="modal-head"><h2>Complete your order</h2><button class="close" data-close="checkoutModal"><i class="fa-solid fa-xmark"></i></button></div><form id="checkoutForm"><div class="form-grid"><div class="field full" id="guestEmailField" hidden><label for="guestEmail">Email address</label><input id="guestEmail" type="email" autocomplete="email" placeholder="you@example.com"></div><div class="field full"><label for="customerName">Customer name (optional)</label><input id="customerName" placeholder="Customer name"></div><div class="field"><label for="customerPhone">Phone number (optional)</label><input id="customerPhone" type="tel" placeholder="e.g. 071 234 5678"></div><div class="field"><label for="paymentMethod">Payment method at collection</label><select id="paymentMethod"><option>Cash</option><option>Card</option><option>Mobile payment</option><option>EFT</option></select></div></div><div id="checkoutNotice" class="checkout-notice" role="status"></div><div class="checkout-summary" id="checkoutSummary"></div><div class="form-actions"><button type="button" class="secondary" data-close="checkoutModal">Back to basket</button><button type="submit" class="primary" id="checkoutSubmit">Confirm purchase</button></div></form></div></div>
+<div class="modal-backdrop" id="productRequestModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="productRequestTitle"><div class="modal-head"><div><span class="eyebrow">Help us stock your essentials</span><h2 id="productRequestTitle">What would you like us to stock?</h2></div><button class="close" data-close="productRequestModal" type="button" aria-label="Close request form"><i class="fa-solid fa-xmark"></i></button></div><p class="muted">Our shelves are being set up. Tell us what you’re looking for and we’ll pass it to the store team.</p><form id="productRequestForm"><div class="field"><label for="requestedProduct">Product you want</label><input id="requestedProduct" maxlength="140" placeholder="e.g. Chicken feed 10 kg" required></div><div class="field"><label for="requestEmail">Your email</label><input id="requestEmail" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" required></div><div id="requestNotice" class="checkout-notice" role="status"></div><div class="form-actions"><button class="secondary" type="button" data-close="productRequestModal">Maybe later</button><button class="primary" type="submit" id="submitProductRequest">Send request</button></div></form></div></div>
 <div class="toast" id="toast"></div>
 <script defer src="assets/js/storage.js"></script>
 <script defer src="/vendor/supabase.js"></script>

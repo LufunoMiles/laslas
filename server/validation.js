@@ -12,13 +12,28 @@ export function productInput(body) {
   const category = typeof body?.category === "string" ? body.category.trim() : "";
   const price = Number(body?.price);
   const stock = Number(body?.stock);
+  const rawSpecialPrice = body?.special_price ?? body?.specialPrice;
+  const specialPrice = rawSpecialPrice == null || rawSpecialPrice === "" ? null : Number(rawSpecialPrice);
+  const rawSpecialStart = body?.special_starts_at ?? body?.specialStartsAt;
+  const rawSpecialEnd = body?.special_ends_at ?? body?.specialEndsAt;
+  function specialDate(value) {
+    if (value == null || value === "") return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) throw new HttpError(400, "Enter valid special start and end dates.");
+    return date.toISOString();
+  }
+  const specialStartsAt = specialDate(rawSpecialStart);
+  const specialEndsAt = specialDate(rawSpecialEnd);
   const icon = String(body?.icon || "fa-box");
   let imageUrl = String(body?.image_url ?? body?.imageUrl ?? "").trim();
   if (!name || name.length > 70 || !category || category.length > 70 ||
       !Number.isFinite(price) || price < 0.01 || price > 99999999.99 ||
+      (specialPrice !== null && (!Number.isFinite(specialPrice) || specialPrice < 0.01 || specialPrice >= price)) ||
       body?.stock == null || !Number.isInteger(stock) || stock < 0 || stock > 2147483642 ||
-      !/^fa-[a-z0-9-]+$/.test(icon)) {
-    throw new HttpError(400, "Enter a valid product name, category, price, and stock quantity.");
+      !/^fa-[a-z0-9-]+$/.test(icon) ||
+      (specialPrice === null && (specialStartsAt !== null || specialEndsAt !== null)) ||
+      (specialStartsAt && specialEndsAt && new Date(specialEndsAt) <= new Date(specialStartsAt))) {
+    throw new HttpError(400, "Enter valid product details. A special price must be lower than the regular price with a valid date range.");
   }
   if (imageUrl) {
     try {
@@ -29,7 +44,10 @@ export function productInput(body) {
       throw new HttpError(400, "Use a valid HTTPS image URL.");
     }
   }
-  return { name, category, price, stock, icon, image_url: imageUrl };
+  return {
+    name, category, price, stock, icon, image_url: imageUrl,
+    special_price: specialPrice, special_starts_at: specialStartsAt, special_ends_at: specialEndsAt
+  };
 }
 
 export function orderInput(body) {
@@ -49,6 +67,15 @@ export function orderInput(body) {
     order_request: body.requestId, customer_name: customer, customer_phone: phone,
     payment_method: body.payment, basket: items.map(({ id, qty }) => ({ id, qty }))
   };
+}
+
+export function productRequestInput(body) {
+  const item = typeof body?.item === "string" ? body.item.trim() : "";
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  if (!item || item.length > 140 || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpError(400, "Enter the product you want and a valid email address.");
+  }
+  return { item, email };
 }
 
 export function importProducts(file) {

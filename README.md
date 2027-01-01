@@ -15,7 +15,7 @@ A neighbourhood storefront with a basket, checkout, inventory, and sales reporti
 | Hosting | Vercel serves the static frontend and runs Express for API requests. |
 | Tooling | npm and the Node.js built-in test runner. |
 
-The storefront records orders and the customer's payment method for collection. The reference stack's event authorization and QR check-in, PayFast ticket payments, SMTP ticket delivery, and Apple Wallet and Google Wallet passes apply to a future event or ticketing workflow.
+Customers can browse as guests. Checkout uses a passwordless email sign-in link and creates an account automatically for new customers; the basket is kept while they verify their email. When the catalogue is empty, customers can request products and admins can review those requests in the dashboard. Admins can set product specials with optional start and end times; checkout validates the active price in PostgreSQL. Orders record the customer's payment method for collection.
 
 ## Set up Supabase
 
@@ -23,9 +23,11 @@ For local development with Docker running, use `supabase start` from the reposit
 
 For a hosted Supabase project, use the steps below.
 
-1. Create a Supabase project and apply the SQL in `supabase/migrations/20261119000100_store.sql` with your migration workflow.
-2. Enable email/password authentication. Set **Site URL** to your deployed origin and allow the account callbacks at `http://localhost:3000/auth.html` and your deployed `/auth.html`. Configure a custom SMTP provider in Supabase Auth for production signup, invitation, and recovery emails.
+1. Create a Supabase project and apply every SQL file in `supabase/migrations/` in timestamp order with your migration workflow. The public catalogue migration enables guest browsing; the product requests migration stores customer requests for admin review; the specials migration adds scheduled sale pricing.
+2. Enable email authentication. Set **Site URL** to your deployed origin. Add `http://localhost:3000/auth.html**` and `http://127.0.0.1:3000/auth.html**` to local Auth redirect URLs; for a hosted project, allow `https://your-domain.example/auth.html**` so Supabase can return the sign-in link to the checkout flow. Configure a custom SMTP provider in Supabase Auth so passwordless sign-in links arrive reliably.
 3. Create and confirm the first account. Run the SQL below as the project owner with that user's UUID from the Supabase Auth dashboard. Invitation recipients start as regular customers.
+
+The account `Uchedd21002@gmail.com` receives admin access automatically after email confirmation. The local migration configures the same email for local development.
 
 ```sql
 insert into private.admins (user_id) values ('<user-uuid>');

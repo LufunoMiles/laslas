@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 import { createApp } from "../app.js";
-import { importProducts, orderInput, productInput } from "../server/validation.js";
+import { importProducts, orderInput, productInput, productRequestInput } from "../server/validation.js";
 import * as XLSX from "xlsx";
 
 const product = { name: "Chicken", category: "Meat", price: 25, stock: 3 };
@@ -16,6 +16,9 @@ const order = {
 
 test("validates product metadata and rejects unsafe image URLs", () => {
   assert.equal(productInput(product).stock, 3);
+  assert.equal(productInput({ ...product, specialPrice: 20 }).special_price, 20);
+  assert.throws(() => productInput({ ...product, specialPrice: 25 }), { status: 400 });
+  assert.throws(() => productInput({ ...product, specialPrice: 20, specialStartsAt: "2027-04-02T12:00:00Z", specialEndsAt: "2027-04-01T12:00:00Z" }), { status: 400 });
   assert.throws(() => productInput({ ...product, stock: -1 }), { status: 400 });
   assert.throws(() => productInput({ ...product, imageUrl: "http://example.com/a" }), { status: 400 });
 });
@@ -25,6 +28,12 @@ test("only passes product IDs and quantities to checkout", () => {
   assert.deepEqual(input.basket, [{ id: 1, qty: 1 }]);
   assert.equal(input.order_request, order.requestId);
   assert.throws(() => orderInput({ ...order, items: [...order.items, ...order.items] }), { status: 400 });
+});
+
+test("validates guest product requests", () => {
+  assert.deepEqual(productRequestInput({ item: "Chicken feed", email: "shopper@example.com" }), { item: "Chicken feed", email: "shopper@example.com" });
+  assert.throws(() => productRequestInput({ item: "", email: "shopper@example.com" }), { status: 400 });
+  assert.throws(() => productRequestInput({ item: "Chicken feed", email: "invalid" }), { status: 400 });
 });
 
 test("imports CSV and Excel and rejects invalid rows", () => {
@@ -58,16 +67,27 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
     },
     rpc: async (name, body) => {
       if (name === "is_store_admin") return { data: options.global.headers.Authorization === "Bearer admin" };
+      if (name === "update_order_status") return { data: { id: body.order_id, status: body.next_status, total: 25, items: [] } };
       assert.equal(name, "place_order");
       return { data: { id: body.order_request, total: 25 } };
     },
     from: table => {
-      if (table === "products") return { insert: async products => {
-        assert.deepEqual(products, [productInput(product)]);
-        return { error: null };
-      } };
+      if (table === "products") return {
+        insert: async products => {
+          assert.deepEqual(products, [productInput(product)]);
+          return { error: null };
+        },
+        select: () => ({ order() { return this; }, range: async () => ({ data: [] }) })
+      };
+      if (table === "product_requests") return {
+        insert: async request => {
+          assert.deepEqual(request, { item: "Chicken feed", email: "shopper@example.com" });
+          return { error: null };
+        },
+        select: () => ({ order() { return this; }, limit: async () => ({ data: [] }) })
+      };
       assert.equal(table, "orders");
-      return { select: () => ({ order() { return this; }, range: async () => ({ data: [] }) }) };
+      return { select: () => ({ order() { return this; }, range: async () => ({ data: [] }), limit: async () => ({ data: [{ id: order.requestId, status: "received" }] }) }) };
     }
   })).listen(0, "127.0.0.1");
   context.after(() => server.close());
@@ -82,13 +102,33 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
   assert.equal((await fetch(base + "/vendor/supabase.js")).status, 200);
   const config = await fetch(base + "/api/config");
   assert.deepEqual(await config.json(), { url: env.SUPABASE_URL, key: "public" });
+  assert.deepEqual(await (await fetch(base + "/api/public/products")).json(), []);
+  const productRequest = await fetch(base + "/api/public/product-requests", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item: "Chicken feed", email: "shopper@example.com" })
+  });
+  assert.equal(productRequest.status, 201);
   assert.equal((await fetch(base + "/api/session")).status, 401);
   assert.equal((await fetch(base + "/api/session", { headers: { Authorization: "Bearer invalid" } })).status, 401);
   assert.equal((await fetch(base + "/api/admin/orders", { headers: user })).status, 403);
+  assert.equal((await fetch(base + "/api/admin/product-requests", { headers: user })).status, 403);
   assert.equal((await fetch(base + "/api/admin/orders", { headers: { Authorization: "Bearer admin" } })).status, 200);
+  assert.equal((await fetch(base + "/api/admin/product-requests", { headers: { Authorization: "Bearer admin" } })).status, 200);
   const checkout = await fetch(base + "/api/orders", { method: "POST", headers: user, body: JSON.stringify(order) });
   assert.equal(checkout.status, 201);
   assert.equal((await checkout.json()).total, 25);
+  const customerOrders = await fetch(base + "/api/orders", { headers: user });
+  assert.equal(customerOrders.status, 200);
+  assert.equal((await customerOrders.json())[0].status, "received");
+  assert.equal((await fetch(base + "/api/admin/orders/58bf4d4e-1b93-4fc0-b24c-55a9f5a851db", {
+    method: "PATCH", headers: user, body: JSON.stringify({ status: "ready" })
+  })).status, 403);
+  const statusUpdate = await fetch(base + "/api/admin/orders/58bf4d4e-1b93-4fc0-b24c-55a9f5a851db", {
+    method: "PATCH", headers: { Authorization: "Bearer admin", "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "ready" })
+  });
+  assert.equal(statusUpdate.status, 200);
+  assert.equal((await statusUpdate.json()).status, "ready");
   const data = new FormData();
   data.append("file", new Blob(["name,category,price,stock\nChicken,Meat,25,3\n"]), "products.csv");
   assert.equal((await fetch(base + "/api/admin/import", { method: "POST", headers: { Authorization: "Bearer user" }, body: data })).status, 403);

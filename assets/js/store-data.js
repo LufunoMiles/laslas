@@ -8,8 +8,14 @@
     }
   }
 
-  const products = () => storeSession.request("/products").then(rows => rows.map(row => ({
-    ...row, price: Number(row.price), imageUrl: row.image_url
+  const products = () => storeSession.request("/public/products", { publicRequest: true }).then(rows => rows.map(row => ({
+    ...row, price: Number(row.price), specialPrice: row.special_price == null ? null : Number(row.special_price),
+    specialStartsAt: row.special_starts_at, specialEndsAt: row.special_ends_at, imageUrl: row.image_url
   })));
-  return { products, imageUrl };
+  function currentPrice(product, at = Date.now()) {
+    const starts = product.specialStartsAt ? Date.parse(product.specialStartsAt) : -Infinity;
+    const ends = product.specialEndsAt ? Date.parse(product.specialEndsAt) : Infinity;
+    return product.specialPrice != null && starts <= at && ends >= at ? product.specialPrice : product.price;
+  }
+  return { products, imageUrl, currentPrice };
 })();
