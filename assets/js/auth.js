@@ -10,7 +10,7 @@
   if (!["signin", "signup", "email", "recovery", "reset", "invite"].includes(mode)) mode = "signup";
 
   function render() {
-    const content = {
+    let content = {
       signin: ["Welcome back", "Enter your email and password.", "Sign in"],
       signup: ["Create your account", "Enter your email and choose a password.", "Create account"],
       email: ["Continue with email", "We’ll send a secure sign-in link. New customers get an account automatically.", "Email me a sign-in link"],
@@ -18,6 +18,9 @@
       reset: ["Set a new password", "Choose a new password for your account.", "Save password"],
       invite: ["Accept your invitation", "Choose a password to finish setting up your account.", "Save password"]
     }[mode];
+    if (mode === "email" && query.get("next") === "checkout") {
+      content = ["Continue your purchase", "We'll email you a secure sign-in link automatically. Your invoice will be ready after you confirm your order.", "Send sign-in link"];
+    }
     $("authTitle").textContent = content[0];
     $("authSubtitle").textContent = content[1];
     submit.textContent = content[2];
@@ -99,7 +102,9 @@
         }
         if (mode === "reset" || mode === "invite") response = await sdk.auth.updateUser({ password: password.value });
         if (response.error) throw response.error;
-        if (mode === "email") message.textContent = "Check your email for a secure sign-in link. New customers get an account automatically.";
+        if (mode === "email") message.textContent = query.get("next") === "checkout"
+          ? "Check your email for the secure sign-in link. It will return you to checkout; your invoice will be ready after you confirm the order."
+          : "Check your email for a secure sign-in link. New customers get an account automatically.";
         else if (mode === "recovery") message.textContent = "If an account exists, a reset link will be sent.";
         else if (mode === "signup" && !response.data.session) message.textContent = "Check your email to confirm your account.";
         else location.replace(storeSession.destination());
