@@ -23,7 +23,7 @@ For local development with Docker running, use `supabase start` from the reposit
 
 For a hosted Supabase project, use the steps below.
 
-1. Create a Supabase project and apply every SQL file in `supabase/migrations/` in timestamp order with your migration workflow. The public catalogue migration enables guest browsing; the product requests migration stores customer requests for admin review; the specials migration adds scheduled sale pricing; the delivery migration adds fulfillment options and the admin-managed fee. Apply the latest migration before deploying code that uses delivery settings.
+1. Create a Supabase project and apply every SQL file in `supabase/migrations/` in timestamp order with your migration workflow. The public catalogue migration enables guest browsing; the product requests migration stores customer requests for admin review; the specials migration adds scheduled sale pricing; the delivery and order RPC migrations add fulfillment options, the admin-managed fee, and corrected order permission handling. Apply all migrations before deploying code that uses delivery settings.
 2. Enable email authentication. Set **Site URL** to your deployed origin. Add `http://localhost:3000/auth.html**` and `http://127.0.0.1:3000/auth.html**` to local Auth redirect URLs; for a hosted project, allow `https://your-domain.example/auth.html**` so Supabase can return the sign-in link to the checkout flow. Configure a custom SMTP provider in Supabase Auth so passwordless sign-in links arrive reliably.
 3. Create and confirm the first account. Run the SQL below as the project owner with that user's UUID from the Supabase Auth dashboard. Invitation recipients start as regular customers.
 

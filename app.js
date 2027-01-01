@@ -19,7 +19,7 @@ function result(response) {
   if (code === "P0001") throw new HttpError(409, "Stock changed. Review your basket and try again.");
   if (code === "42501") throw new HttpError(403, "Access denied.");
   if (["22023", "22003", "23514"].includes(code)) throw new HttpError(400, "The submitted data is invalid.");
-  if (code === "PGRST116") throw new HttpError(404, "Product not found.");
+  if (code === "PGRST116" || code === "P0002") throw new HttpError(404, "The requested record was not found.");
   throw new Error("Supabase request failed", { cause: response.error });
 }
 

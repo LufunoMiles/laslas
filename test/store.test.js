@@ -74,7 +74,10 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
     },
     rpc: async (name, body) => {
       if (name === "is_store_admin") return { data: options.global.headers.Authorization === "Bearer admin" };
-      if (name === "update_order_status") return { data: { id: body.order_id, status: body.next_status, total: 25, items: [] } };
+      if (name === "update_order_status") {
+        if (body.order_id === "00000000-0000-0000-0000-000000000000") return { data: null, error: { code: "P0002", message: "Order not found" } };
+        return { data: { id: body.order_id, status: body.next_status, total: 25, items: [] } };
+      }
       assert.equal(name, "place_order");
       orderCalls.push(body);
       return { data: { id: body.order_request, total: 25 } };
@@ -154,6 +157,11 @@ test("serves storefront assets and checks Supabase user and admin access in Expr
   });
   assert.equal(statusUpdate.status, 200);
   assert.equal((await statusUpdate.json()).status, "ready");
+  const missingOrder = await fetch(base + "/api/admin/orders/00000000-0000-0000-0000-000000000000", {
+    method: "PATCH", headers: { Authorization: "Bearer admin", "Content-Type": "application/json" },
+    body: JSON.stringify({ status: "ready" })
+  });
+  assert.equal(missingOrder.status, 404);
   const data = new FormData();
   data.append("file", new Blob(["name,category,price,stock\nChicken,Meat,25,3\n"]), "products.csv");
   assert.equal((await fetch(base + "/api/admin/import", { method: "POST", headers: { Authorization: "Bearer user" }, body: data })).status, 403);
